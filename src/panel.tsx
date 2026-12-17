@@ -13,7 +13,7 @@ async function call(action:string,extra:any={}){
   const r=await plugin.request('models.manage',{action,client:read(data)?.client||'codex',rev:read(data)?.rev||'',...extra})
   if(r.error)throw Error(r.error)
   if(r.client!==read(data)?.client||action==="activate")set(detail,false)
-  set(data,r);set(dirty,false);set(remove,'');set(found,[])
+  set(data,r);set(token,'');set(dirty,false);set(remove,'');set(found,[])
   if(['upsert','activate','delete','read'].includes(action)){
    set(editing,false);set(token,'');set(adding,false);set(id,'');set(label,'')
    if(action==='upsert'){set(url,'');set(model,'');set(name,'')}
@@ -77,13 +77,18 @@ export default function Panel(){
     {read(detail)?<Row justify="between"><Button variant="ghost" size="sm" disabled={lock||changed} onPress={()=>set(detail,false)}>‹ 供应商</Button><Heading>{current.name}</Heading></Row>:<Stack gap="md">
      <Box background="card" border radius="lg" padding="md" gap="sm">
       <Row justify="between"><Heading>{current.name}</Heading><Switch label={title(d.client)} checked={d.states[d.client]==='on'} disabled={lock||d.states[d.client]==='other'} onChange={v=>call('toggle',{enabled:v})}/></Row>
-      <Text muted size="xs">{current.url}</Text>
+      <Separator/>
+      <Row justify="between"><Text muted size="xs">API Base URL</Text><Button variant="ghost" size="sm" disabled={lock} onPress={()=>form(current)}>修改地址</Button></Row>
+      <Text>{current.url}</Text>
+      <Input type="password" label="API Key" disabled={lock} value={read(token)} onChange={v=>set(token,v)} placeholder={d.missing?'在这里粘贴 API Key':'••••••••••••  已保存，输入新 Key 可替换'}/>
+      <Row justify="between"><Text muted size="xs">{d.missing?'尚未配置密钥':'Orca 加密存储'}</Text><Button size="sm" disabled={lock||!read(token).trim()} onPress={()=>call('upsert',{pid:current.pid,name:current.name,url:current.url,key:read(token)})}>{d.missing?'保存 Key':'更新 Key'}</Button></Row>
+      {read(token)?<Text muted size="xs">保存后，使用该供应商的客户端将共用新密钥。</Text>:null}
+      <Separator/>
       <Row><Badge tone="accent">默认</Badge><Text>{current.model}</Text></Row>
       <Separator/>
       <Row><Button size="sm" disabled={lock} onPress={()=>set(detail,true)}>管理模型</Button><Button variant="outline" size="sm" disabled={lock} onPress={()=>call('probe',{pid:d.active})}>测试连接</Button>
-      {d.active!=='builtin'?<Button variant="ghost" size="sm" disabled={lock} onPress={()=>form(current)}>编辑</Button>:null}</Row>
-      {d.missing?<Text tone="danger">密钥不可用，请点编辑并重新填写 Key。</Text>:null}
-      {d.states[d.client]!=='on'?<Text muted size="xs">{d.states[d.client]==='other'?'已有其他启动器，请先在 Orca 设置中移除旧入口。':'入口关闭，打开开关后新建聊天。'}</Text>:null}
+      </Row>
+      {!d.missing&&d.states[d.client]!=='on'?<Text muted size="xs">{d.states[d.client]==='other'?'已有其他启动器，请先在 Orca 设置中移除旧入口。':'入口关闭，打开开关后新建聊天。'}</Text>:null}
       {current.url.startsWith('http:')?<Text tone="danger" size="xs">HTTP 会明文发送密钥和对话。</Text>:null}
      </Box>
      <Row justify="between"><Heading>其他供应商</Heading><Button size="sm" variant="outline" disabled={lock} onPress={()=>form(null)}>＋ 新增</Button></Row>

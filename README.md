@@ -1,5 +1,7 @@
 # Orca Model Manager
 
+**v3.0.1 · 首个正式版**
+
 macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应商，仍可在原生聊天中选择官方模型。官方账号登录由各自客户端管理。
 
 [下载 macOS 插件](https://github.com/boluwei54-code/orca-model-manager/releases/latest/download/orca-model-manager-macos.zip) · [发布记录和 SHA-256 校验文件](https://github.com/boluwei54-code/orca-model-manager/releases)
@@ -25,6 +27,6 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 
 选择第三方模型会向网关发送请求，可能包含历史文字、工具和项目上下文。跨模型切换不保证附件和工具状态完整继承。请勿把密钥或未脱敏截图发到 Issue。
 
-Orca 加密保存密钥。插件通过当前用户私有目录下的 Unix 套接字向本机适配器提供凭据。请只运行可信的本机代码。修改 URL 必须重新填 Key。卸载可能清除 Orca 加密数据，重装后若显示密钥不可用，请点「编辑」重填。
+Orca 加密保存密钥。插件通过当前用户私有目录下的 Unix 套接字向本机适配器提供凭据。请只运行可信的本机代码。修改 URL 必须重新填 Key。卸载可能清除 Orca 加密数据，重装后若显示「尚未配置密钥」，在当前供应商卡片填写 API Key，点击「保存 Key」。已有密钥时可直接输入新值并点击「更新 Key」。面板不会回显已保存的密钥。
 
 路由实现随插件安装。运行时在 `~/.orca/model-manager` 保存供应商元数据、两个启动入口、独立 Codex 数据和会话状态。禁用或卸载时插件尝试撤销自己的入口，后台不可用时启动入口回退到官方客户端。已经运行的会话需要关闭后重新新建。卸载不会主动删除本地会话目录。若异常退出后仍有残留入口，可在 Orca 设置里移除指向该目录的两个启动命令。

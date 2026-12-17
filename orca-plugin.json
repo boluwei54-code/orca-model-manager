@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "model-manager",
   "name": "模型路由 · Model Manager",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "管理 Codex 与 Claude Code 的多供应商 API、模型、原生入口和网关连接，使用 Orca 加密存储。",
   "engines": {
     "orca": ">=1.4.246"
