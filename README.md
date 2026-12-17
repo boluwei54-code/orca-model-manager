@@ -1,6 +1,24 @@
 # Orca Model Manager
 
-**v3.0.1 · 首个正式版**
+**v3.0.2 · by m1cr0wave · [MIT](LICENSE)**
+
+![Model Manager with sample data](assets/cover.png)
+
+## English
+
+Choose different API providers for Codex and Claude Code in Orca on macOS. The panel is in Chinese. Official models remain available through each client’s own login.
+
+1. Install Orca, Python 3 and at least one of the clients. Install the plugin from the directory or extract the release ZIP and run `orca plugin install "$PWD"` in the extracted folder.
+2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and uses encrypted plugin storage for API keys.
+3. Open **模型路由**, enter a trusted HTTPS base URL and key, then click **保存并接入**. The plugin checks the models endpoint. If unavailable, enter a model ID manually. Start a new chat and choose a model.
+
+The gateway must support OpenAI Responses. Some Claude requests also need Messages. A third-party provider may receive chat history, project context and tool data. API charges may apply. Changing a provider key affects both clients using it.
+
+Disable old 2.x launch overrides before upgrading. Disabling the plugin restores native launch commands for new sessions. Local session data remains under `~/.orca/model-manager`. Reinstallation may require entering the key again.
+
+![Providers, models and connection settings with fictional data](assets/providers.png)
+
+## 中文
 
 macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应商，仍可在原生聊天中选择官方模型。官方账号登录由各自客户端管理。
 

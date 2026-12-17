@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
   "id": "model-manager",
-  "name": "模型路由 · Model Manager",
-  "version": "3.0.1",
-  "description": "管理 Codex 与 Claude Code 的多供应商 API、模型、原生入口和网关连接，使用 Orca 加密存储。",
+  "name": "Model Manager",
+  "version": "3.0.2",
+  "description": "Switch API providers independently for Codex and Claude Code. 由 m1cr0wave 开发，支持独立切换供应商。",
   "engines": {
     "orca": ">=1.4.246"
   },
@@ -21,5 +21,20 @@
       }
     ]
   },
-  "capabilities": [{"kind":"secrets:own"}]
+  "capabilities": [
+    {
+      "kind": "secrets:own"
+    }
+  ],
+  "license": "MIT",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Model Manager for Codex and Claude Code"
+  },
+  "screenshots": [
+    {
+      "path": "assets/providers.png",
+      "alt": "Provider settings with example data"
+    }
+  ]
 }
