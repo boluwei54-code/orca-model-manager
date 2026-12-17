@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "id": "model-manager",
+  "name": "模型路由 · Model Manager",
+  "version": "2.1.0",
+  "description": "管理 Codex 与 Claude Code 的多供应商 API、模型、原生入口和网关连接，沿用 macOS 钥匙串。",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "model-manager",
+        "title": "模型路由 · Model Manager",
+        "icon": "blocks",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  },
+  "capabilities": []
+}

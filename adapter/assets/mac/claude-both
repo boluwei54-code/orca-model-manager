@@ -1,0 +1,127 @@
+#!/usr/bin/python3
+import os,sys,json,subprocess,signal,threading,http.client,http.server,secrets,tempfile
+from pathlib import Path
+os.environ['ORCA_MODEL_CLIENT']='claude'
+from registry import models,secret,url,default,api,actual
+cli='__CLAUDE__'
+args=sys.argv[1:]
+if any(a in args for a in ('--version','-v','--help')):os.execv(cli,[cli]+args)
+rows=models('claude')
+cfg={}
+env=cfg.get('env',{})
+token=secrets.token_hex(32)
+class Handler(http.server.BaseHTTPRequestHandler):
+ def log_message(self,*a):pass
+ def forward(self):
+  if not self.path.startswith('/'+token+'/'):return self.send_error(403)
+  self.path=self.path[len(token)+1:]
+  if not self.path.startswith('/v1/'):return self.send_error(404)
+  raw=self.rfile.read(int(self.headers.get('content-length',0)))
+  try:model=json.loads(raw).get('model','') if raw else ''
+  except ValueError:return self.send_error(400)
+  direct=model in rows
+  if not direct and model.startswith(('ext-','deepseek-')):return self.send_error(409,'Refresh model list')
+  from urllib.parse import urlsplit
+  upstream=urlsplit(api)
+  base=upstream.scheme+'://'+upstream.netloc if direct else env.get('ANTHROPIC_BASE_URL','https://api.anthropic.com').rstrip('/')
+  if not direct and base!='https://api.anthropic.com':return self.send_error(503,'Check official endpoint')
+  headers={k:v for k,v in self.headers.items() if k.lower() not in ('authorization','x-api-key','host','connection','content-length','transfer-encoding','accept-encoding','cookie')}
+  adapted=None
+  buffered=False
+  if direct:
+   if raw and self.path.split('?')[0] in ('/v1/messages','/v1/messages/count_tokens'):
+    from clean_messages import clean_body
+    raw=clean_body(raw)
+    payload=json.loads(raw)
+    payload['model']=actual(model)
+    raw=json.dumps(payload).encode()
+    if self.path.split('?')[0]=='/v1/messages' and payload.get('stream') is True:
+     from responses_stream import convert
+     try:adapted=convert(payload)
+     except (KeyError,TypeError,ValueError,AttributeError):adapted=None
+     if adapted:
+      self.path='/v1/responses'
+      raw=adapted
+      headers={'Accept':'text/event-stream','Content-Type':'application/json'}
+     else:
+      buffered=True
+      payload['stream']=False
+      raw=json.dumps(payload,ensure_ascii=False).encode()
+      headers['Accept']='application/json'
+   if not self.path.startswith('/v1/'):return self.send_error(400)
+   self.path=upstream.path+self.path[3:]
+   headers['Authorization']='Bearer '+secret()
+   headers={k:v for k,v in headers.items() if k.lower() in ('authorization','content-type','accept','anthropic-version','anthropic-beta','user-agent')}
+  elif base.startswith('https:'):
+   for k in ('Authorization','x-api-key'):
+    if self.headers.get(k) and token not in self.headers[k]:headers[k]=self.headers[k]
+   if not ('Authorization' in headers or 'x-api-key' in headers):return self.send_error(401,'Run claude auth login')
+  else:headers['Authorization']='Bearer '+env['ANTHROPIC_AUTH_TOKEN']
+  conn=(http.client.HTTPSConnection if base.startswith('https:') else http.client.HTTPConnection)(base.split('://')[1],timeout=300)
+  try:
+   conn.request(self.command,self.path,raw,headers)
+   res=conn.getresponse()
+   if adapted and res.status==200:
+    from responses_stream import stream
+    self.send_response(200)
+    self.send_header('Content-Type','text/event-stream')
+    self.end_headers()
+    try:stream(res,self.wfile,model)
+    except (ValueError,KeyError,TypeError,http.client.HTTPException,OSError):
+     self.wfile.write(b'event: error\ndata: {"type":"error","error":{"type":"api_error","message":"Responses stream interrupted"}}\n\n')
+    return
+   if buffered and res.status==200:
+    from messages_sse import encode_message
+    try:encoded=encode_message(json.loads(res.read()))
+    except (ValueError,KeyError,TypeError,AttributeError,http.client.IncompleteRead):
+     return self.send_error(502,'Incomplete DeepSeek response')
+    self.send_response(200)
+    self.send_header('Content-Type','text/event-stream')
+    self.send_header('Content-Length',str(len(encoded)))
+    self.end_headers()
+    self.wfile.write(encoded)
+    return
+   self.send_response(res.status)
+   for k,v in res.getheaders():
+    if k.lower() in ('content-type','content-encoding','request-id','retry-after'):self.send_header(k,v)
+   self.end_headers()
+   while True:
+    buf=res.read1(65536)
+    if not buf:break
+    self.wfile.write(buf)
+  except (BrokenPipeError,ConnectionResetError):pass
+  except OSError:
+   if not self.wfile.closed:self.send_error(502,'Gateway unavailable')
+  finally:conn.close()
+ do_POST=do_GET=forward
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+override=dict(ANTHROPIC_BASE_URL='http://127.0.0.1:'+str(server.server_port)+'/'+token,ANTHROPIC_CUSTOM_MODEL_OPTION=default,ANTHROPIC_CUSTOM_MODEL_OPTION_NAME=rows[default])
+if not env.get('ANTHROPIC_BASE_URL'):
+ status=subprocess.run([cli,'auth','status'],capture_output=True,timeout=12)
+ if not json.loads(status.stdout).get('loggedIn'):override['ANTHROPIC_AUTH_TOKEN']=token
+os.environ.update(override)
+builtin={'opus':'Opus','fable':'Fable','sonnet':'Sonnet','haiku':'Haiku'}
+with tempfile.NamedTemporaryFile(mode='w',suffix='.json') as f:
+ json.dump({'env':override},f);f.flush()
+ stream='stream-json' in args
+ child=subprocess.Popen([cli,'--settings',f.name]+args,stdout=subprocess.PIPE if stream else None)
+ signal.signal(signal.SIGTERM,lambda *_:child.terminate())
+ try:
+  if stream:
+   for line in child.stdout:
+    if b'"models"' in line and b'control_response' in line:
+     data=json.loads(line)
+     r=data.get('response',{}).get('response') or {}
+     if isinstance(r,dict) and isinstance(r.get('models'),list):
+      entries=r['models']
+      for x in entries:
+       if x['value'] in builtin and 'deepseek' in x.get('displayName','').lower():x.update(displayName=builtin[x['value']],description='Claude')
+      ids={x['value'] for x in entries}
+      for mid,label in rows.items():
+       if mid not in ids:entries.append(dict(value=mid,displayName=label,description=mid))
+      line=(json.dumps(data)+'\n').encode()
+    sys.stdout.buffer.write(line);sys.stdout.buffer.flush()
+  sys.exit(child.wait())
+ finally:
+  if child.poll() is None:child.terminate()

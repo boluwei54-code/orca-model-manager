@@ -1,0 +1,9 @@
+.orca/
+.DS_Store
+__pycache__/
+*.pyc
+*.zip
+.env*
+providers.json
+vault
+provider-vault

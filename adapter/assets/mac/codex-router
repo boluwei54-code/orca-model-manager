@@ -1,0 +1,6 @@
+#!/bin/sh
+for arg do last="$arg"; done
+if [ "${last:-}" = app-server ]; then
+ exec /usr/bin/python3 "$HOME/.orca/deepseek/router.py" "$@"
+fi
+exec '__CODEX__' "$@"
