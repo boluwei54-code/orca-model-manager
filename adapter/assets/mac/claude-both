@@ -3,7 +3,8 @@ import os,sys,json,subprocess,signal,threading,http.client,http.server,secrets,t
 from pathlib import Path
 os.environ['ORCA_MODEL_CLIENT']='claude'
 from registry import models,secret,url,default,api,actual
-cli='__CLAUDE__'
+from providers import binary
+cli=binary('claude')
 args=sys.argv[1:]
 if any(a in args for a in ('--version','-v','--help')):os.execv(cli,[cli]+args)
 rows=models('claude')
@@ -50,7 +51,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
       headers['Accept']='application/json'
    if not self.path.startswith('/v1/'):return self.send_error(400)
    self.path=upstream.path+self.path[3:]
-   headers['Authorization']='Bearer '+secret()
+   try:headers['Authorization']='Bearer '+secret()
+   except (OSError,ValueError):return self.send_error(401,'Open Model Manager and check API Key')
    headers={k:v for k,v in headers.items() if k.lower() in ('authorization','content-type','accept','anthropic-version','anthropic-beta','user-agent')}
   elif base.startswith('https:'):
    for k in ('Authorization','x-api-key'):

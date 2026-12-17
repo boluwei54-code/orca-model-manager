@@ -1,8 +1,0 @@
-{
-  "gateway": "__GATEWAY__",
-  "default": "deepseek-v4.1-flash",
-  "models": [
-    {"id": "deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash", "clients": ["codex", "claude"]},
-    {"id": "deepseek-v4-pro-0813", "label": "DeepSeek V4 Pro 0813", "clients": ["codex"]}
-  ]
-}

@@ -1,27 +1,30 @@
-# 模型路由 · Model Manager
+# Orca Model Manager
 
-适用于 macOS 上的 Orca 1.4.246 及以上。面板对应 Codex 和 Claude Code 两个原生聊天入口。它使用本机可信 worker 调用 Python，能以当前用户权限读写适配器配置。仅安装自己信任的版本。
+macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应商，仍可在原生聊天中选择官方模型。官方账号登录由各自客户端管理。
 
-## 下载和安装
+[下载 macOS 插件](https://github.com/boluwei54-code/orca-model-manager/releases/latest/download/orca-model-manager-macos.zip) · [发布记录和 SHA-256 校验文件](https://github.com/boluwei54-code/orca-model-manager/releases)
 
-[下载最新版 ZIP](https://github.com/boluwei54-code/orca-model-manager/releases/latest/download/orca-model-manager-macos.zip) · [版本记录与 SHA-256](https://github.com/boluwei54-code/orca-model-manager/releases)
+## 安装
 
-这是社区插件，仅支持 macOS。请先安装 Orca、Codex CLI、Claude Code 和 Apple 命令行工具。解压到固定目录后，在终端进入包含 orca-plugin.json 的文件夹。可先运行以下命令检查环境。
+需要支持可信插件和加密存储的 Orca、可运行的 `/usr/bin/python3`，以及 Codex 或 Claude Code。建议使用最新版 Orca。缺少 Python 时可安装 Apple 命令行工具。插件使用 Orca 内部启动设置，版本变化可能影响兼容性。
 
-```sh
-/usr/bin/python3 -B adapter/scripts/migrate.py check
-```
+1. 解压后用 Orca 安装包含 `orca-plugin.json` 的文件夹。也可以在该目录运行 `orca plugin install "$PWD"`，审核权限后按提示批准。插件以当前用户权限执行本机代码，并需要 `secrets:own` 存储密钥。
+2. 在侧栏打开「模型路由」，输入 API Base URL 和 API Key，点「保存并接入」。无需单独安装适配器或使用 CC Switch。
+3. 新建原生聊天，在模型菜单中选择供应商的型号。旧后台可能保留旧目录。重启 Orca 后若插件未启动，请打开一次面板。
 
-首次安装需要自己的 DeepSeek 兼容网关和 API Key。内置型号为示例，请按实际网关调整。不要在 GitHub Issue 中粘贴密钥、未脱敏的截图或会话。
+从 2.x 升级时，请先在旧版关闭两个入口。若已经卸载，在 Orca 设置里检查 Claude 和 Codex 的启动命令，移除指向旧版 `~/.orca/deepseek` 或 `~/.orca/models/codex` 的自定义命令。插件不会覆盖其他启动器，也不会自动读取旧钥匙串。
 
-启动 Orca，在终端进入本目录运行 `orca plugin install "$PWD"`。核对来源和权限后使用 Orca 输出的批准命令。打开 `orca plugin open local.model-manager`。若终端找不到 orca，使用 /Applications/Orca.app/Contents/Resources/bin/orca。
+## 网关与模型
 
-已有 v2.1 适配器时直接读取 ~/.orca/models/config.json。新 Mac 需要 Claude Code、Codex、Apple 命令行工具和 Python 3.9+。用面板打开安装终端，或在本目录运行 `/bin/zsh adapter/Install.command`。安装程序将创建 ~/.orca/deepseek 和 ~/.orca/models，遇到同名目录或自定义启动器会停止。官方模型需在各自客户端完成登录。
+- 推荐可信 HTTPS 地址，例如 `https://api.example.com/v1`。根地址自动补 `/v1`，自定义路径原样使用。HTTP 会明文传输密钥和对话。
+- 自动模式用 Bearer 密钥访问 `/models`，优先选择 DeepSeek Flash，其次选择其他可能的文本型号。若不支持列表查询，可手填模型 ID 跳过查询。手填不会验证密钥。接口能列出模型不保证实际推理可用。
+- Codex 需要 OpenAI Responses API。Claude Code 的常规流式文本通过 Responses 转换，部分请求还需兼容 Messages。仅支持 Chat Completions 的网关暂不适用。
+- 顶部选择客户端，再选供应商。两端共享同一家供应商的地址、密钥和默认型号。可在「管理模型」单独调整其他型号的可见性。切换供应商后请新建聊天。
 
-## 使用
+## 数据和停用
 
-在 API 供应商中点新增，填写名称、基础 URL、API Key 和默认模型 ID。保存后可测试连接，启用后新建聊天。测试会使用 Bearer 密钥访问基础 URL 下的 /models。根地址自动添加 /v1，自定义路径按原样使用。添加其他模型时可从测试结果选择，也可以手填。勾选使用该模型的客户端并保存。列表接口可用不保证所有型号都支持 Responses API 或工具调用。默认型号需同时在两边可用。两个入口开关即时切换 Orca 的启动命令，模型分配点保存后生效。请新开会话，模型列表可能有缓存。旧后台继续用之前的配置。
+选择第三方模型会向网关发送请求，可能包含历史文字、工具和项目上下文。跨模型切换不保证附件和工具状态完整继承。请勿把密钥或未脱敏截图发到 Issue。
 
-保留初始 DeepSeek 网关，可增加 32 个供应商，点击顶部 Codex 或 Claude Code，再点供应商的选用即可独立切换。两端共享供应商资料、密钥和该供应商的默认型号。管理模型中可单独设置其他型号的可见性。初次安装仍需先配置 DeepSeek 网关。第三方需要 OpenAI Responses，Claude 的部分请求还需要兼容 Anthropic Messages。仅支持 Chat Completions 的网关无法使用。新增配置存放于 ~/.orca/models/providers.json。更改 URL 需重新输入 Key。轮换密钥或删除供应商会使旧会话失去旧密钥。密钥存入 macOS 钥匙串，面板不显示密钥。HTTP 只适合可信网络。切换模型可能将历史文字发给第三方。工具结果、附件和上下文压缩不保证跨供应商继承。没有改动官方登录文件。
+Orca 加密保存密钥。插件通过当前用户私有目录下的 Unix 套接字向本机适配器提供凭据。请只运行可信的本机代码。修改 URL 必须重新填 Key。卸载可能清除 Orca 加密数据，重装后若显示密钥不可用，请点「编辑」重填。
 
-初始网关模型保存前备份到 ~/.orca/models/config.before-panel.json。卸载插件前需要停用路由时，请先关闭两个入口。单独卸载面板会保留路由、会话和钥匙串。独立 Claude Agent Teams 入口不受这两个开关控制。
+路由实现随插件安装。运行时在 `~/.orca/model-manager` 保存供应商元数据、两个启动入口、独立 Codex 数据和会话状态。禁用或卸载时插件尝试撤销自己的入口，后台不可用时启动入口回退到官方客户端。已经运行的会话需要关闭后重新新建。卸载不会主动删除本地会话目录。若异常退出后仍有残留入口，可在 Orca 设置里移除指向该目录的两个启动命令。

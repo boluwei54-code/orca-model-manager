@@ -3,12 +3,13 @@
 import sys,os,json,subprocess,threading,queue,uuid,signal,re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-CLI='__CODEX__'
+from providers import binary,root
+CLI=binary('codex')
 from registry import default as DS,models,actual,stamp,active
 MODELS=models('codex')
 SID=os.getenv('ORCA_AGENT_SESSION_ID','')
 os.umask(0o077)
-catalog=dict(id=DS,model=DS,displayName='DeepSeek V4.1 Flash · 局域网',description='Orca · 切换会同步对话文本',hidden=False,isDefault=False,defaultReasoningEffort='medium',supportedReasoningEfforts=[dict(reasoningEffort='medium',description='Default')],inputModalities=['text'],supportsPersonality=False)
+catalog=dict(id=DS,model=DS,displayName='API',description='Orca · 切换会同步对话文本',hidden=False,isDefault=False,defaultReasoningEffort='medium',supportedReasoningEfforts=[dict(reasoningEffort='medium',description='Default')],inputModalities=['text'],supportsPersonality=False)
 lock=threading.RLock()
 children=[]
 pending={}
@@ -25,7 +26,7 @@ class Peer:
  def __init__(self,ds):
   self.ds=ds
   self.waiting={}
-  args=[sys.executable,str(ROOT/'cc.py'),'run'] if ds else [CLI]
+  args=[sys.executable,'-IB',str(ROOT/'cc.py'),'run'] if ds else [CLI]
   self.p=subprocess.Popen(args+sys.argv[1:],stdin=-1,stdout=-1,text=True,bufsize=1,env=dict(os.environ,ORCA_EXPECT_PROVIDER=stamp) if ds else None)
   children.append(self)
   threading.Thread(target=self.pump,daemon=True).start()
@@ -63,7 +64,7 @@ class Peer:
 class Session:
  def __init__(self,tid,params):
   self.tid=str(uuid.UUID(tid))
-  self.path=ROOT/'state'/self.tid
+  self.path=root/'state'/self.tid
   self.info=json.loads(self.path.read_text()) if self.path.exists() else {}
   if self.info.get("provider","builtin")!=active and self.info.get("secondary"):self.info={}
   self.info["provider"]=active

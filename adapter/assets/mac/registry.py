@@ -1,17 +1,8 @@
-from pathlib import Path
-import json,subprocess,re
-BASE=Path(__file__).resolve().parent.parent/'models'
-cfg=json.loads((BASE/'config.json').read_text())
-url=cfg['gateway']
-if url!='__GATEWAY__':raise ValueError('Gateway does not match credential binding')
-import providers,os,hashlib
+import providers,os,hashlib,json,re
 store=providers.load()
-active=providers.selections(store)[os.environ.pop('ORCA_MODEL_CLIENT','codex')]
-profile=store['items'].get(active)
-if active!='builtin':
- if not profile:raise ValueError('Unknown provider')
- cfg=profile
- url=cfg['gateway']
+active=store['selected'][os.environ.pop('ORCA_MODEL_CLIENT','codex')]
+profile=cfg=store['items'][active]
+url=cfg['gateway']
 api=providers.endpoint(url)
 stamp=hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()
 if os.getenv('ORCA_EXPECT_PROVIDER',stamp)!=stamp:raise ValueError('Provider changed. Start new chat')
@@ -27,7 +18,4 @@ def models(client):
   raise ValueError('Invalid or duplicate model')
  return result
 def secret():
- if profile:return providers.vault(profile)
- token=subprocess.check_output([str(BASE/'vault'),'read'],timeout=15).decode()
- if not token:raise RuntimeError('Empty Keychain entry')
- return token
+ return providers.vault(profile)
