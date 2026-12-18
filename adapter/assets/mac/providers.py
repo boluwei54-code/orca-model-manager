@@ -9,7 +9,16 @@ def binary(client):
   if p and os.path.isfile(p) and os.access(p,os.X_OK):return str(p)
  return None
 def load():
- return json.loads(db.read_text()) if db.exists() else dict(selected={},items={},enabled={})
+ data=json.loads(db.read_text()) if db.exists() else {}
+ if 'byClient' not in data:
+  groups={}
+  for k in ('codex','claude'):
+   groups[k]={}
+   for pid,p in data.get('items',{}).items():
+    rows=[dict(r,clients=[k]) for r in p['models'] if k in r['clients']]
+    if rows:groups[k][pid]=dict(p,models=rows,default=rows[0]['id'])
+  data=dict(byClient=groups,enabled=data.get('enabled',{}))
+ return data
 def endpoint(value):
  v=value.strip().rstrip('/')
  if not re.fullmatch(r'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*',v) or len(v)>300 or not urlsplit(v).hostname or urlsplit(v).port==0 or any(x in ('.','..') for x in v.split('/')):

@@ -4,6 +4,7 @@ from pathlib import Path
 os.environ['ORCA_MODEL_CLIENT']='claude'
 from registry import models,secret,endpoint,default,actual,efforts,selected_effort
 from providers import binary
+from model_adapters import AdapterError
 cli=binary('claude')
 args=sys.argv[1:]
 requested=next((a.split('=',1)[1] for a in args if a.startswith('--effort=')),os.getenv('CLAUDE_CODE_EFFORT_LEVEL'))
@@ -44,15 +45,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
     effort=selected_effort(mid,(payload.get('output_config') or {}).get('effort') or requested)
     if effort and 'effort' in (payload.get('output_config') or {}):payload['output_config']['effort']=effort
     raw=json.dumps(payload).encode()
-    if self.path.split('?')[0]=='/v1/messages' and payload.get('stream') is True:
+    if self.path.split('?')[0]=='/v1/messages':
      from responses_stream import convert
      try:adapted=convert(payload,effort)
+     except AdapterError as exc:
+      self.send_response(400)
+      self.send_header('Content-Type','application/json')
+      self.end_headers()
+      self.wfile.write(json.dumps(dict(type='error',error=dict(type='invalid_request_error',message=str(exc)))).encode())
+      return
      except (KeyError,TypeError,ValueError,AttributeError):adapted=None
      if adapted:
       self.path='/v1/responses'
       raw=adapted
       headers={'Accept':'text/event-stream','Content-Type':'application/json'}
-     else:
+     elif payload.get('stream') is True:
       buffered=True
       payload['stream']=False
       raw=json.dumps(payload,ensure_ascii=False).encode()
@@ -73,10 +80,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
    res=conn.getresponse()
    if adapted and res.status==200:
     from responses_stream import stream
+    if not payload.get('stream'):
+     try:encoded=json.dumps(stream(res,None,model,actual(mid)),ensure_ascii=False).encode()
+     except (ValueError,KeyError,TypeError,http.client.HTTPException,OSError):
+      return self.send_error(502,'Incomplete Responses reply')
+     self.send_response(200)
+     self.send_header('Content-Type','application/json')
+     self.send_header('Content-Length',str(len(encoded)))
+     self.end_headers()
+     self.wfile.write(encoded)
+     return
     self.send_response(200)
     self.send_header('Content-Type','text/event-stream')
     self.end_headers()
-    try:stream(res,self.wfile,model)
+    try:stream(res,self.wfile,model,actual(mid))
     except (ValueError,KeyError,TypeError,http.client.HTTPException,OSError):
      self.wfile.write(b'event: error\ndata: {"type":"error","error":{"type":"api_error","message":"Responses stream interrupted"}}\n\n')
     return
@@ -84,7 +101,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     from messages_sse import encode_message
     try:encoded=encode_message(json.loads(res.read()))
     except (ValueError,KeyError,TypeError,AttributeError,http.client.IncompleteRead):
-     return self.send_error(502,'Incomplete DeepSeek response')
+     return self.send_error(502,'Incomplete Messages response')
     self.send_response(200)
     self.send_header('Content-Type','text/event-stream')
     self.send_header('Content-Length',str(len(encoded)))

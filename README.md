@@ -18,7 +18,7 @@ Select models from multiple providers in the same Codex or Claude Code menu on m
 2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and stores API keys and URLs in plain text in ~/.orca/model-manager/providers.json.
 3. Open **模型路由**, enter a trusted HTTPS base URL and key, then click **保存并接入**. The plugin checks the models endpoint. If unavailable, enter a model ID manually. The status bar item keeps the worker running while enabled. Start a new chat and choose the model marked Claude or Codex for that client.
 
-The gateway must support OpenAI Responses. Some Claude requests also need Messages. A third-party provider may receive chat history, project context and tool data. API charges may apply. Changing a provider key affects both clients using it.
+The gateway must support OpenAI Responses. Some Claude requests also need Messages. A third-party provider may receive chat history, project context and tool data. API charges may apply. Each client has its own provider settings.
 
 Disable old 2.x launch overrides before upgrading. Disabling the plugin restores native launch commands for new sessions. Local session data remains under `~/.orca/model-manager`. Reinstallation may require entering the key again.
 
@@ -45,7 +45,23 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 - 推荐可信 HTTPS 地址，例如 `https://api.example.com/v1`。根地址自动补 `/v1`，自定义路径原样使用。HTTP 会明文传输密钥和对话。
 - 自动模式用 Bearer 密钥访问 `/models`，优先选择 DeepSeek Flash，其次选择其他可能的文本型号。若不支持列表查询，可手填模型 ID 跳过查询。手填不会验证密钥。接口能列出模型不保证实际推理可用。
 - Codex 需要 OpenAI Responses API。Claude Code 的常规流式文本通过 Responses 转换，部分请求还需兼容 Messages。仅支持 Chat Completions 的网关暂不适用。
-- 聊天菜单会同时显示多家供应商的模型。顶部选择客户端后可设置首选供应商。两端共享同一家供应商的地址、密钥和默认型号。可在「管理模型」单独调整其他型号的可见性。同一聊天可直接切换模型，历史消息和工具结果可能发送给新供应商。修改配置后请新建聊天刷新列表。
+- 聊天菜单会同时显示多家供应商的模型。在顶部选择客户端后，可分别管理地址、密钥和模型。修改配置后请新建聊天刷新列表。
+
+### Codex 与 Claude Code 模型适配
+
+当 Codex 使用已配置的 `openai_https` 时，插件为本次启动创建本地 Responses 转发入口。官方请求通过 HTTPS 发给 ChatGPT，第三方请求使用所选供应商的密钥。其他配置沿用双后台兼容模式。旧会话的后台进程需要重新启动才能加载新版。
+
+Codex 启动时会为当前进程建立临时模型目录，补充第三方别名的工具、图片和推理档位信息。下表三个系列使用 131072 token 的本地上下文预算，按 95% 计算可用空间。该预算用于客户端估算，网关实际限额可能不同。旧版 Codex 无法载入目录时会退回菜单追加模式，可能出现元数据警告。
+
+Claude Code 的常规消息和工具请求会先转换为 Responses 格式，再应用下表的适配。只有收到完整的成功结束事件并校验工具参数后，插件才将工具调用交给 Claude Code。无法转换的原生特性仍要求网关支持 Messages 接口。
+
+| 模型系列 | 适配行为 |
+| --- | --- |
+| DeepSeek V4.1 Flash | 过滤空文本。工具与 JSON Schema 同时出现时，用提示约束最终答案，保留实际工具调用。 |
+| Kimi K3.1 Pro | 指定函数时只发送目标函数并要求调用。顶层对象的 JSON Schema 转为 JSON 对象模式并附上结构要求。 |
+| GLM 5.3 | 推理档位为 low、high、max。串行使用工具。当前请求含图片时提示切换模型，历史图片以文字标记。 |
+
+以上行为针对已测试的网关。提示约束不能保证严格遵守 JSON Schema，调用方应核验结果。第三方请求会带上会话历史和工具结果，合并完全相同的模型切换说明，并过滤加密推理。工具执行结果可能包含敏感数据，请只使用可信的 HTTPS 服务。网关对图片和压缩接口的支持可能不同。
 
 ## 数据和停用
 

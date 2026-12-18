@@ -29,7 +29,7 @@ def validate(c):
         ids.add(key)
         require(0<len(r['label'].strip())<=64 and r['label'].isprintable(),'显示名称无效')
         require(set(r['clients'])<=set(clients),'无效客户端')
-    require(any(r['id']==c['default'] and set(r['clients'])==set(clients) for r in rows),'默认模型需同时启用两个客户端')
+    require(any(r['id']==c['default']  for r in rows),'测试型号不存在')
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*a):return None
 def probe(url,key):
@@ -100,7 +100,7 @@ def sync(store,stop=False):
     try:
         for k,path in paths.items():
             if old.get(k) not in (None,'',str(path)):continue
-            on=not stop and store['enabled'].get(k) and any(available(x) for x in store['items'].values()) and entry(k)
+            on=not stop and store['enabled'].get(k) and any(available(x) for x in store['byClient'][k].values()) and entry(k)
             value=str(path) if on else ''
             if (old.get(k) or '')==value:continue
             changed.append(k)
@@ -115,17 +115,16 @@ def run(q):
     lock=open(P.root/'panel.lock','a')
     fcntl.flock(lock,fcntl.LOCK_EX)
     store=P.load()
-    items=store['items']
-    sel=store['selected']
     action=q['action']
     client=q.get('client','codex')
     require(client in clients,'客户端无效')
+    items=store['byClient'][client]
     if action in ('start','stop'):
-        if items or action=='stop':sync(store,action=='stop')
+        if any(store['byClient'].values()) or action=='stop':sync(store,action=='stop')
         return {}
-    if not items and action=='read':return dict(ready=False)
+    if not items and action=='read':return dict(ready=False,client=client,rev=rev())
     if action!='read':require(rev()==q.get('rev',''),'配置已变化，请刷新')
-    pid=q.get('pid',sel.get(client,''))
+    pid=q.get('pid','')
     old=items.get(pid)
     result={}
     if action=='upsert':
@@ -143,32 +142,29 @@ def run(q):
             require(ids,'未获取到模型，请手填模型 ID')
             mid=ids[0]
             result['available']=ids
-        rows=old['models'] if old else [dict(id=mid,label=mid,clients=list(clients))]
+        rows=old['models'] if old else [dict(id=mid,label=mid,clients=[client])]
         p=dict(name=name,gateway=url,apiKey=key or old.get('apiKey',''),models=rows,default=old['default'] if old else mid,ref=uuid.uuid4().hex if key else old['ref'])
         validate(p)
         require(old or len(items)<32,'最多 32 个供应商')
         pid=pid or uuid.uuid4().hex
         if not items:
-            require(any(P.binary(k) for k in clients),'请先安装 Codex 或 Claude Code')
-            for k in clients:
-                sel[k]=pid
-                store['enabled'][k]=bool(P.binary(k))
+            require(P.binary(client),'请先安装客户端')
+            store['enabled'][client]=True
             for sub in ('state','home'):(P.root/sub).mkdir(exist_ok=True)
             atomic(P.root/'home/config.toml','model_provider="deepseek"\nsandbox_mode="workspace-write"\napproval_policy="on-request"\n[model_providers.deepseek]\nname="API"\nwire_api="responses"\nenv_key="DEEPSEEK_API_KEY"\nrequires_openai_auth=false\n')
         items[pid]=p
     elif action=='toggle':
         require(type(q['enabled']) is bool and P.binary(client),'找不到客户端')
         store['enabled'][client]=q['enabled']
-    elif action=='activate':
-        require(old,'供应商不存在')
-        sel[client]=pid
     elif action=='delete':
-        require(old and pid not in sel.values(),'请先切换到其他供应商')
+        require(old,'供应商不存在')
         items.pop(pid)
+        if not items:store['enabled'][client]=False
     elif action=='save':
-        p=items[sel[client]]
-        p['models']=[dict(id=r['id'],label=r['label'],clients=r['clients']) for r in q['rows']]
-        p['default']=q['default']
+        require(old and q['rows'],'至少保留一个型号')
+        p=old
+        p['models']=[dict(id=r['id'],label=r['label'],clients=[client]) for r in q['rows']]
+        p['default']=p['models'][0]['id']
         validate(p)
     elif action=='probe':
         require(old,'供应商不存在')
@@ -187,12 +183,13 @@ def run(q):
             if before is None:P.db.unlink(missing_ok=True)
             else:atomic(P.db,before)
             raise
-    active=sel[client]
+    if not items:return dict(ready=False,client=client,rev=rev())
+    active=pid if pid in items else next(iter(items))
     c=items[active]
     ov=overrides()
     states={k:('on' if ov.get(k)==str(v) else 'other' if ov.get(k) else 'off') for k,v in paths.items()}
     profiles=[dict(pid=i,name=x['name'],url=x['gateway'],count=len(x['models']),model=x['default']) for i,x in items.items()]
-    return dict(ready=True,missing=not available(c),client=client,selected=sel,active=active,profiles=profiles,gateway=c['gateway'],rows=c['models'],default=c['default'],rev=rev(),states=states,**result)
+    return dict(ready=True,missing=not available(c),client=client,active=active,profiles=profiles,gateway=c['gateway'],rows=c['models'],default=c['default'],rev=rev(),states=states,**result)
 if __name__=='__main__':
     try:print(json.dumps(run(json.load(sys.stdin))))
     except urllib.error.HTTPError as e:print(json.dumps(dict(error='网关返回 HTTP '+str(e.code)+'，请检查 URL、Key 或手填模型 ID')))
