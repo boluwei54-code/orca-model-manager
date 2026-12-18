@@ -105,9 +105,55 @@ class DeepSeekFlash(ResponsesAdapter):
 class KimiPro(ResponsesAdapter):
     levels = ('low', 'medium', 'high', 'xhigh')
     aliases = {'max': 'xhigh', 'minimal': 'low'}
+    goal_functions = ('get_goal', 'update_goal', 'create_goal')
+
+    def __init__(self):
+        self.goal_names = {}
+
+    def prepare_goals(self, body):
+        # Kimi's gateway can silently ignore Codex's nested goals namespace.
+        # Only expose the functions that this request actually advertises.
+        self.goal_names = {}
+        tools = body.get('tools') or []
+        flat = []
+        for tool in tools:
+            if tool.get('type') != 'namespace' or tool.get('name') != 'goals':
+                flat.append(tool)
+                continue
+            for fn in tool.get('tools', []):
+                name = fn.get('name')
+                if fn.get('type') != 'function' or name not in self.goal_functions:
+                    raise AdapterError('无法识别 Codex 目标工具')
+                alias = 'goals__' + name
+                if alias in self.goal_names or any(t.get('name') == alias for t in tools):
+                    raise AdapterError('Kimi 目标工具名称冲突')
+                self.goal_names[alias] = name
+                flat.append(dict(fn, name=alias))
+        if self.goal_names:
+            body['tools'] = flat
+        def flatten(item):
+            if item.get('namespace') != 'goals' or item.get('name') not in self.goal_functions:
+                return item
+            result = dict(item, name='goals__' + item['name'])
+            result.pop('namespace')
+            return result
+        if isinstance(body['input'], list):
+            body['input'] = [flatten(i) if i.get('type') == 'function_call' else i
+                             for i in body['input']]
+        if isinstance(body.get('tool_choice'), dict):
+            body['tool_choice'] = flatten(body['tool_choice'])
+
+    def output(self, item):
+        item = super().output(item)
+        if item.get('type') == 'function_call' and item.get('name') in self.goal_names:
+            if item.get('namespace') not in (None, '', 'goals'):
+                raise AdapterError('Kimi 目标工具命名空间冲突')
+            return dict(item, name=self.goal_names[item['name']], namespace='goals')
+        return item
 
     def request(self, data, model, effort):
         body = super().request(data, model, effort)
+        self.prepare_goals(body)
         choice = body.get('tool_choice')
         if isinstance(choice, dict) and choice.get('type') == 'function':
             tools = [tool for tool in body.get('tools', [])
@@ -115,6 +161,7 @@ class KimiPro(ResponsesAdapter):
             if len(tools) != 1:
                 raise AdapterError('Kimi 找不到唯一的指定工具')
             body.update(tools=tools, tool_choice='required')
+            self.goal_names = {k: v for k, v in self.goal_names.items() if k == choice.get('name')}
         spec = (body.get('text') or {}).get('format') or {}
         if spec.get('type') == 'json_schema':
             schema = spec.get('schema') or {}
@@ -167,7 +214,7 @@ def valid_call(item):
 def clean_event(event, adapter):
     item = event.get('item')
     if item:
-        if event.get('type') == 'response.output_item.done':
+        if event.get('type') == 'response.output_item.done' or item.get('type') == 'function_call':
             event['item'] = adapter.output(item)
             if event['item'] is None:
                 return None
@@ -219,7 +266,7 @@ def stream_events(lines, adapter):
                 previous = calls.get(identity)
                 if previous:
                     original = previous['item']
-                    if any(original.get(key) != final.get(key) for key in ('type', 'name', 'input')) or (
+                    if any(original.get(key) != final.get(key) for key in ('type', 'namespace', 'name', 'input')) or (
                             final['type'] == 'function_call' and
                             json.loads(original['arguments']) != json.loads(final['arguments'])):
                         raise AdapterError('工具参数在流结束时不一致')

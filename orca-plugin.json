@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "model-manager",
   "name": "Model Manager",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Switch API providers independently for Codex and Claude Code. 由 m1cr0wave 开发，支持独立切换供应商。",
   "engines": {
     "orca": ">=1.4.248"

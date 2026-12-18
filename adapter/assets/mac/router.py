@@ -12,7 +12,7 @@ MODELS = models('codex')
 prefix = '/' + secrets.token_urlsafe(32)
 proxy = urlsplit(getproxies().get('https',''))
 
-def upstream(data, incoming, suffix):
+def upstream(data, incoming, suffix, adapter=None):
     mid = data['model']
     headers = {'Content-Type':'application/json','Accept':'text/event-stream' if data.get('stream') else 'application/json'}
     if mid in MODELS:
@@ -20,7 +20,7 @@ def upstream(data, incoming, suffix):
         conn = (http.client.HTTPSConnection if url.scheme=='https' else http.client.HTTPConnection)(url.hostname,url.port,timeout=180)
         headers['Authorization'] = 'Bearer ' + secret(mid)
         model = actual(mid)
-        body = adapter_for(model).request(data, model, (data.get('reasoning') or {}).get('effort'))
+        body = (adapter or adapter_for(model)).request(data, model, (data.get('reasoning') or {}).get('effort'))
         return conn,url.path.rstrip('/')+suffix,headers,body
     if mid.startswith('ext-'):
         raise ValueError('Unavailable provider')
@@ -50,19 +50,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 exe=next(p for p in ('/opt/homebrew/bin/zstd','/usr/local/bin/zstd') if os.path.isfile(p))
                 raw=subprocess.check_output([exe,'-dc'],input=raw,stderr=subprocess.DEVNULL,timeout=10)
             data=json.loads(raw)
-            conn,path,headers,body=upstream(data,self.headers,suffix)
+            external=data['model'] in MODELS
+            # The response must use this request's tool aliases, never another thread's.
+            adapter = adapter_for(actual(data['model'])) if external else None
+            conn,path,headers,body=upstream(data,self.headers,suffix,adapter)
             conn.request('POST',path,json.dumps(body,ensure_ascii=False).encode(),headers)
             r=conn.getresponse()
             if 300<=r.status<400:return self.send_error(502)
             # An API gateway 401 must never trigger official credential refresh.
-            external=data['model'] in MODELS
             self.send_response(400 if external and r.status in (401,403) else r.status)
             self.send_header('Content-Type',r.getheader('Content-Type','application/json'))
             self.end_headers()
             started=True
             stream=r.getheader('Content-Type','').startswith('text/event-stream')
             if external and r.status == 200:
-                adapter = adapter_for(actual(data['model']))
                 if not stream:
                     reply = clean_event({'response': json.loads(r.read())}, adapter)
                     self.wfile.write(json.dumps(reply['response']).encode())

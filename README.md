@@ -1,10 +1,10 @@
 # Orca Model Manager
 
-**1.0.1 Beta · by m1cr0wave · [MIT](LICENSE)**
+**1.0.2 Beta · by m1cr0wave · [MIT](LICENSE)**
 
 ![Model Manager with sample data](assets/cover.png)
 
-**1.0.1 测试版** · [固定下载页](https://github.com/boluwei54-code/orca-model-manager/releases/tag/v1.0.1)
+**1.0.2 测试版** · [固定下载页](https://github.com/boluwei54-code/orca-model-manager/releases/tag/v1.0.2)
 
 升级提示：旧版加密密钥不会自动迁移。重新填写后，Key 与 URL 将以明文保存在本机。点击「测试连接」会向默认模型发送“你好”，只有收到完整的非空文本才算成功，可能产生 API 费用。
 
@@ -58,7 +58,7 @@ Claude Code 的常规消息和工具请求会先转换为 Responses 格式，再
 | 模型系列 | 适配行为 |
 | --- | --- |
 | DeepSeek V4.1 Flash | 过滤空文本。工具与 JSON Schema 同时出现时，用提示约束最终答案，保留实际工具调用。 |
-| Kimi K3.1 Pro | 指定函数时只发送目标函数并要求调用。顶层对象的 JSON Schema 转为 JSON 对象模式并附上结构要求。 |
+| Kimi K3.1 Pro | 在 Codex 同线程路由中，将创建、读取和更新目标的工具转换为 Kimi 可调用的函数，并在返回时还原。指定函数时只发送目标函数并要求调用。顶层对象的 JSON Schema 转为 JSON 对象模式并附上结构要求。 |
 | GLM 5.3 | 推理档位为 low、high、max。串行使用工具。当前请求含图片时提示切换模型，历史图片以文字标记。 |
 
 以上行为针对已测试的网关。提示约束不能保证严格遵守 JSON Schema，调用方应核验结果。第三方请求会带上会话历史和工具结果，合并完全相同的模型切换说明，并过滤加密推理。工具执行结果可能包含敏感数据，请只使用可信的 HTTPS 服务。网关对图片和压缩接口的支持可能不同。
