@@ -1,10 +1,10 @@
 # Orca Model Manager
 
-**1.0.0 Beta · by m1cr0wave · [MIT](LICENSE)**
+**1.0.1 Beta · by m1cr0wave · [MIT](LICENSE)**
 
 ![Model Manager with sample data](assets/cover.png)
 
-**1.0.0 测试版** · [固定下载页](https://github.com/boluwei54-code/orca-model-manager/releases/tag/v1.0.0)
+**1.0.1 测试版** · [固定下载页](https://github.com/boluwei54-code/orca-model-manager/releases/tag/v1.0.1)
 
 升级提示：旧版加密密钥不会自动迁移。重新填写后，Key 与 URL 将以明文保存在本机。点击「测试连接」会向默认模型发送“你好”，只有收到完整的非空文本才算成功，可能产生 API 费用。
 
