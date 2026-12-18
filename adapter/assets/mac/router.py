@@ -5,11 +5,11 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 from providers import binary,root
 CLI=binary('codex')
-from registry import default as DS,models,actual,fingerprint,active,owner
+from registry import default as DS,models,actual,fingerprint,active,owner,efforts,selected_effort
 MODELS=models('codex')
 SID=os.getenv('ORCA_AGENT_SESSION_ID','')
 os.umask(0o077)
-catalog=dict(id=DS,model=DS,displayName='API',description='Orca · 切换会同步对话文本',hidden=False,isDefault=False,defaultReasoningEffort='medium',supportedReasoningEfforts=[dict(reasoningEffort='medium',description='Default')],inputModalities=['text'],supportsPersonality=False)
+catalog=dict(id=DS,model=DS,displayName='API',description='Orca · 切换会同步对话文本',hidden=False,isDefault=False,inputModalities=['text'],supportsPersonality=False)
 lock=threading.RLock()
 children=[]
 pending={}
@@ -52,7 +52,8 @@ class Peer:
     req=pending.pop(i);action=req['method'];d=m.get('result') or {}
     if action=='model/list' and 'data' in d and not d.get('nextCursor') :
      for mid,label in MODELS.items():
-      if not any(x.get('id')==mid for x in d['data']):d['data'].append(dict(catalog,id=mid,model=mid,displayName='Codex · '+label))
+      levels=[dict(reasoningEffort=x,description=x.title()) for x in efforts(mid)]
+      if not any(x.get('id')==mid for x in d['data']):d['data'].append(dict(catalog,id=mid,model=mid,defaultReasoningEffort=selected_effort(mid,None) or 'medium',supportedReasoningEfforts=levels,displayName='Codex · '+label))
     if action in ('thread/start','thread/resume') and 'thread' in d:
      current=Session(d['thread']['id'],req.get('params') or {})
      if current.selected:d['model']=current.chosen
@@ -132,9 +133,17 @@ def route(m):
     current.info['chosen']=current.chosen;current.save()
     params=dict(params,model=actual(current.chosen))
     mode=params.get('collaborationMode')
-    if isinstance(mode,dict) and isinstance(mode.get('settings'),dict):
-     params['collaborationMode']=dict(mode,settings=dict(mode['settings'],model=actual(current.chosen)))
-    for k in ('effort','serviceTier','serviceTierForTurn','summary'):params.pop(k,None)
+    settings=(mode or {}).get('settings') or {}
+    effort=selected_effort(current.chosen,params.get('effort') or settings.get('reasoning_effort') or settings.get('reasoningEffort'))
+    if effort:params['effort']=effort
+    else:params.pop('effort',None)
+    if mode and settings:
+     settings=dict(settings,model=actual(current.chosen))
+     if effort:
+      settings['reasoning_effort']=effort
+      if 'reasoningEffort' in settings:settings['reasoningEffort']=effort
+     params['collaborationMode']=dict(mode,settings=settings)
+    for k in ('serviceTier','serviceTierForTurn','summary'):params.pop(k,None)
     m=dict(m,params=params)
   if current.selected and current.otherid and method in ('turn/start','turn/steer','turn/interrupt'):
    current.other.put(remap(m,current.tid,current.otherid));return

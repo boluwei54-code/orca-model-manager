@@ -2,10 +2,12 @@
 import os,sys,json,subprocess,signal,threading,http.client,http.server,secrets,tempfile
 from pathlib import Path
 os.environ['ORCA_MODEL_CLIENT']='claude'
-from registry import models,secret,endpoint,default,actual
+from registry import models,secret,endpoint,default,actual,efforts,selected_effort
 from providers import binary
 cli=binary('claude')
 args=sys.argv[1:]
+requested=next((a.split('=',1)[1] for a in args if a.startswith('--effort=')),os.getenv('CLAUDE_CODE_EFFORT_LEVEL'))
+if '--effort' in args:requested=args[args.index('--effort')+1]
 if any(a in args for a in ('--version','-v','--help')):os.execv(cli,[cli]+args)
 legacy=models('claude')
 aliases={'ext-claude-'+k[4:]:k for k in legacy}
@@ -38,11 +40,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     from clean_messages import clean_body
     raw=clean_body(raw)
     payload=json.loads(raw)
-    payload['model']=actual(aliases.get(model,model))
+    payload['model']=actual(mid)
+    effort=selected_effort(mid,(payload.get('output_config') or {}).get('effort') or requested)
+    if effort and 'effort' in (payload.get('output_config') or {}):payload['output_config']['effort']=effort
     raw=json.dumps(payload).encode()
     if self.path.split('?')[0]=='/v1/messages' and payload.get('stream') is True:
      from responses_stream import convert
-     try:adapted=convert(payload)
+     try:adapted=convert(payload,effort)
      except (KeyError,TypeError,ValueError,AttributeError):adapted=None
      if adapted:
       self.path='/v1/responses'
@@ -126,7 +130,7 @@ with tempfile.NamedTemporaryFile(mode='w',suffix='.json') as f:
       entries[:]=[x for x in entries if x.get('value') not in legacy and x.get('value') not in rows]
       ids={x['value'] for x in entries}
       for mid,label in rows.items():
-       if mid not in ids:entries.append(dict(value=mid,displayName=label,description=mid))
+       if mid not in ids:entries.append(dict(value=mid,displayName=label,description=mid,supportsEffort=True,supportedEffortLevels=efforts(aliases[mid])))
       line=(json.dumps(data)+'\n').encode()
     sys.stdout.buffer.write(line);sys.stdout.buffer.flush()
   sys.exit(child.wait())

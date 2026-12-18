@@ -6,10 +6,11 @@ def text(value):
         return '\n'.join(x['text'] for x in value)
     raise ValueError('unsupported content')
 
-def convert(p):
+def convert(p,effort=None):
     if any(p.get(k) for k in ('stop_sequences','output_format','mcp_servers','container')) or p.get('output_config',{}).get('format'):return None
     items=[]
     out=dict(model=p['model'],input=items,stream=True,store=False,max_output_tokens=p['max_tokens'])
+    if effort:out['reasoning']={'effort':effort}
     for k in ('temperature','top_p'):
         if k in p:out[k]=p[k]
     if p.get('system'):out['instructions']=text(p['system'])

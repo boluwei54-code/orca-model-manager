@@ -31,3 +31,15 @@ def secret(mid=default):
  if p!=items[pid]:raise ValueError('Provider changed. Start new chat')
  return providers.vault(p)
 api=endpoint(default)
+
+def efforts(mid):
+ name=actual(mid).lower()
+ if name.startswith('glm-5.3'):return ['low','high','max']
+ if name.startswith(('deepseek-v4.1-flash','kimi-k3.1-pro')):return ['low','medium','high','xhigh']
+ return ['medium']
+
+def selected_effort(mid,value):
+ levels=efforts(mid)
+ if value in levels:return value
+ if levels==['medium']:return None
+ return 'medium' if 'medium' in levels else 'high'
