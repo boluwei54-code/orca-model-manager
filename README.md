@@ -1,15 +1,21 @@
 # Orca Model Manager
 
-**v3.0.3 · by m1cr0wave · [MIT](LICENSE)**
+**1.0 Beta · by m1cr0wave · [MIT](LICENSE)**
 
 ![Model Manager with sample data](assets/cover.png)
 
+**1.0 测试版** · [固定下载页](https://github.com/boluwei54-code/orca-model-manager/releases/tag/rolling-1.0)
+
+升级提示：旧版加密密钥不会自动迁移。重新填写后，Key 与 URL 将以明文保存在本机。点击「测试连接」会向默认模型发送“你好”，只有收到完整的非空文本才算成功，可能产生 API 费用。
+
 ## English
+
+This rolling 1.0 beta uses increasing Orca build numbers for updates. Previously encrypted keys are not automatically migrated. Re-entering a key saves it in plain text. The connection test sends “你好” to the default model and requires a completed text reply. API charges may apply.
 
 Choose different API providers for Codex and Claude Code in Orca on macOS. The panel is in Chinese. Official models remain available through each client’s own login.
 
 1. Install Orca 1.4.248 or later, Python 3 and at least one of the clients. Install the plugin from the directory or extract the release ZIP and run `orca plugin install "$PWD"` in the extracted folder.
-2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and uses encrypted plugin storage for API keys.
+2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and stores API keys and URLs in plain text in ~/.orca/model-manager/providers.json.
 3. Open **模型路由**, enter a trusted HTTPS base URL and key, then click **保存并接入**. The plugin checks the models endpoint. If unavailable, enter a model ID manually. The status bar item keeps the worker running while enabled. Start a new chat and choose the model marked Claude or Codex for that client.
 
 The gateway must support OpenAI Responses. Some Claude requests also need Messages. A third-party provider may receive chat history, project context and tool data. API charges may apply. Changing a provider key affects both clients using it.
@@ -26,9 +32,9 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 
 ## 安装
 
-需要支持可信插件和加密存储的 Orca、可运行的 `/usr/bin/python3`，以及 Codex 或 Claude Code。建议使用最新版 Orca。缺少 Python 时可安装 Apple 命令行工具。插件使用 Orca 内部启动设置，版本变化可能影响兼容性。
+需要支持可信插件的 Orca、可运行的 `/usr/bin/python3`，以及 Codex 或 Claude Code。建议使用最新版 Orca。缺少 Python 时可安装 Apple 命令行工具。插件使用 Orca 内部启动设置，版本变化可能影响兼容性。
 
-1. 解压后用 Orca 安装包含 `orca-plugin.json` 的文件夹。也可以在该目录运行 `orca plugin install "$PWD"`，审核权限后按提示批准。插件以当前用户权限执行本机代码，并需要 `secrets:own` 存储密钥。
+1. 解压后用 Orca 安装包含 `orca-plugin.json` 的文件夹。也可以在该目录运行 `orca plugin install "$PWD"`，审核权限后按提示批准。插件以当前用户权限执行本机代码，明文保存密钥。
 2. 在侧栏打开「模型路由」，输入 API Base URL 和 API Key，点「保存并接入」。无需单独安装适配器或使用 CC Switch。
 3. 新建原生聊天，在模型菜单中选择供应商的型号。旧后台可能保留旧目录。Orca 1.4.248 及以上版本会自动启动已启用的插件后台。状态栏显示 Model Manager。请选择与当前客户端同名的模型条目。
 
@@ -45,6 +51,6 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 
 选择第三方模型会向网关发送请求，可能包含历史文字、工具和项目上下文。跨模型切换不保证附件和工具状态完整继承。请勿把密钥或未脱敏截图发到 Issue。
 
-Orca 加密保存密钥。插件通过当前用户私有目录下的 Unix 套接字向本机适配器提供凭据。请只运行可信的本机代码。修改 URL 必须重新填 Key。卸载可能清除 Orca 加密数据，重装后若显示「尚未配置密钥」，在当前供应商卡片填写 API Key，点击「保存 Key」。已有密钥时可直接输入新值并点击「更新 Key」。面板不会回显已保存的密钥。
+网关地址和密钥以明文保存在 `~/.orca/model-manager/providers.json`，卸载后保留。请勿共享该文件。修改地址须重新填写密钥。若显示「尚未配置密钥」，在当前供应商卡片填写 API Key，点击「保存 Key」。已有密钥时可直接输入新值并点击「更新 Key」。面板不会回显已保存的密钥。
 
 路由实现随插件安装。运行时在 `~/.orca/model-manager` 保存供应商元数据、两个启动入口、独立 Codex 数据和会话状态。禁用或卸载时插件尝试撤销自己的入口，后台不可用时启动入口回退到官方客户端。已经运行的会话需要关闭后重新新建。卸载不会主动删除本地会话目录。若异常退出后仍有残留入口，可在 Orca 设置里移除指向该目录的两个启动命令。

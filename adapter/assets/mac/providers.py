@@ -1,4 +1,4 @@
-import hashlib,json,re,socket,shutil,os
+import json,re,shutil,os
 from pathlib import Path
 from urllib.parse import urlsplit
 root=Path.home()/'.orca/model-manager'
@@ -10,20 +10,13 @@ def binary(client):
  return None
 def load():
  return json.loads(db.read_text()) if db.exists() else dict(selected={},items={},enabled={})
-def request(**q):
- with socket.socket(socket.AF_UNIX) as s:
-  s.settimeout(5)
-  s.connect(str(root/'worker.sock'))
-  s.sendall(json.dumps(q).encode()+b'\n')
-  return s.makefile().read(5000)
 def endpoint(value):
  v=value.strip().rstrip('/')
  if not re.fullmatch(r'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*',v) or len(v)>300 or not urlsplit(v).hostname or urlsplit(v).port==0 or any(x in ('.','..') for x in v.split('/')):
   raise ValueError('请输入 API 基础 URL，不能包含账号、查询参数或密钥')
  if v.endswith(('/responses','/messages','/chat/completions','/models')):raise ValueError('请填写基础 URL，去掉具体接口名')
  return v if urlsplit(v).path else v+'/v1'
-def vault(p,op='read',key='',auth=''):
- account=hashlib.sha256((p['ref']+' '+endpoint(p['gateway'])).encode()).hexdigest()
- result=request(op=op,id=account,key=key,auth=auth)
- if not result or (op!='read' and result!='ok'):raise ValueError('Orca 密钥不可用，请编辑供应商并重新填写 Key')
- return result
+def vault(p):
+ key=p.get('apiKey','')
+ if not key:raise ValueError('请填写 API Key')
+ return key

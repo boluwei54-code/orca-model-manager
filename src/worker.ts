@@ -2,14 +2,12 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:net'
 import { mkdirSync, rmSync, chmodSync } from 'node:fs'
 
 const file=fileURLToPath(new URL('./manage.py',import.meta.url))
 const dir=homedir()+'/.orca/model-manager'
 const addr=dir+'/worker.sock'
-const nonce=randomBytes(32).toString('hex')
 let server:Server|undefined
 function run(query:any){
  return new Promise<any>((resolve)=>{
@@ -18,7 +16,7 @@ function run(query:any){
    resolve({error:'请检查 Python 3、Orca 和网络连接'})
   })
   child.stdin?.on('error',()=>{})
-  child.stdin?.end(JSON.stringify({...query,nonce}))
+  child.stdin?.end(JSON.stringify(query))
  })
 }
 export default async function activate(orca:OrcaWorkerApi){
@@ -41,16 +39,8 @@ export default async function activate(orca:OrcaWorkerApi){
    if(!buf.includes('\n'))return
    done=true
    try{
-    const {id,op,key,auth}=JSON.parse(buf)
-    if(op==='ping')return s.end('ok')
-    if(!/^[a-f0-9]{64}$/.test(id))return s.destroy()
-    const slot='api-'+id
-    if(op==='read')return s.end(await orca.secrets.get(slot)||'')
-    if(auth!==nonce)return s.destroy()
-    if(op==='import')await orca.secrets.set(slot,key)
-    else if(op==='delete')await orca.secrets.delete(slot)
-    else return s.destroy()
-    s.end('ok')
+    if(JSON.parse(buf).op==='ping')s.end('ok')
+    else s.destroy()
    }catch{s.destroy()}
   })
  })

@@ -19,7 +19,8 @@ async function call(action:string,extra:any={}){
    if(action==='upsert'){set(url,'');set(model,'');set(name,'')}
    if(action!=='read')set(info,r.warning||(action==='activate'?'已启用，请新建聊天。':'供应商列表已更新'))
   }
-  if(action==='probe'){if(extra.pid===r.active)set(found,r.available);set(info,'已连通 · 网关列出 '+r.available.length+' 个可识别型号，未发送对话')}
+  if(action==='probe')set(info,'测试成功 · '+r.tested+' 已回复“你好”测试消息')
+  if(action==='catalog'){set(found,r.available);set(info,'获取到 '+r.available.length+' 个型号')}
   if(action==='save'||action==='toggle')set(info,'已保存，请新建聊天。模型菜单可能有短暂缓存。')
   if(action==='upsert'&&r.available)set(found,r.available)
  }catch(e){set(err,true);set(info,e instanceof Error?e.message:'操作失败')}
@@ -50,7 +51,7 @@ export default function Panel(){
     <Text muted>自动获取模型，接入已安装的 Codex 和 Claude Code。</Text>
     <Input label="API Base URL" value={read(url)} onChange={v=>set(url,v)} placeholder="https://api.example.com/v1"/>
     {read(url).trim().startsWith('http:')?<Text tone="danger">HTTP 会明文传输密钥和对话。</Text>:null}
-    <Input type="password" label="API Key" value={read(token)} onChange={v=>set(token,v)} placeholder="由 Orca 加密保存"/>
+    <Input type="password" label="API Key" value={read(token)} onChange={v=>set(token,v)} placeholder="请输入 API Key"/>
     <Button variant="ghost" size="sm" onPress={()=>set(adding,!read(adding))}>{read(adding)?'收起设置':'手动指定模型（可选）'}</Button>
     {read(adding)?<Input label="模型 ID" value={read(model)} onChange={v=>set(model,v)} placeholder="跳过 /models 查询"/>:null}
     <Button disabled={lock||!read(url).trim()||!read(token).trim()} onPress={()=>call('upsert',{pid:'',url:read(url),key:read(token),model:read(adding)?read(model):''})}>{lock?'正在连接…':'保存并接入'}</Button>
@@ -64,7 +65,7 @@ export default function Panel(){
     <Input label="API Base URL" value={read(url)} onChange={v=>set(url,v)} placeholder="https://api.example.com/v1"/>
     <Text muted size="xs">根地址自动补 /v1。需支持 OpenAI Responses，Claude 部分请求还需要 Messages。</Text>
     {read(url).trim().startsWith('http:')?<Text tone="danger">HTTP 会明文发送密钥和对话。</Text>:null}
-    <Input type="password" label="API Key · Orca 加密存储" value={read(token)} onChange={v=>set(token,v)} placeholder={read(pid)?'留空保留，换地址须重填':'请输入密钥'}/>
+    <Input type="password" label="API Key" value={read(token)} onChange={v=>set(token,v)} placeholder={read(pid)?'留空保留，换地址须重填':'请输入密钥'}/>
     {!read(pid)?<Input label="默认模型 ID" value={read(model)} onChange={v=>set(model,v)} placeholder="留空自动获取"/>:<Text muted size="xs">启用后可在模型分配中调整型号。</Text>}
     <Row><Button disabled={lock} onPress={()=>call('upsert',{pid:read(pid),name:read(name),url:read(url),key:read(token),model:read(model)})}>保存供应商</Button><Button variant="ghost" disabled={lock} onPress={()=>{set(editing,false);set(token,'');set(info,'')}}>取消</Button></Row>
    </Stack>:<Stack gap="md">
@@ -81,12 +82,12 @@ export default function Panel(){
       <Row justify="between"><Text muted size="xs">API Base URL</Text><Button variant="ghost" size="sm" disabled={lock} onPress={()=>form(current)}>修改地址</Button></Row>
       <Text>{current.url}</Text>
       <Input type="password" label="API Key" disabled={lock} value={read(token)} onChange={v=>set(token,v)} placeholder={d.missing?'在这里粘贴 API Key':'••••••••••••  已保存，输入新 Key 可替换'}/>
-      <Row justify="between"><Text muted size="xs">{d.missing?'尚未配置密钥':'Orca 加密存储'}</Text><Button size="sm" disabled={lock||!read(token).trim()} onPress={()=>call('upsert',{pid:current.pid,name:current.name,url:current.url,key:read(token)})}>{d.missing?'保存 Key':'更新 Key'}</Button></Row>
+      <Row justify="between"><Text muted size="xs">{d.missing?'尚未配置密钥':'已配置密钥'}</Text><Button size="sm" disabled={lock||!read(token).trim()} onPress={()=>call('upsert',{pid:current.pid,name:current.name,url:current.url,key:read(token)})}>{d.missing?'保存 Key':'更新 Key'}</Button></Row>
       {read(token)?<Text muted size="xs">保存后，使用该供应商的客户端将共用新密钥。</Text>:null}
       <Separator/>
       <Row><Badge tone="accent">默认</Badge><Text>{current.model}</Text></Row>
       <Separator/>
-      <Row><Button size="sm" disabled={lock} onPress={()=>set(detail,true)}>管理模型</Button><Button variant="outline" size="sm" disabled={lock} onPress={()=>call('probe',{pid:d.active})}>测试连接</Button>
+      <Row><Button size="sm" disabled={lock} onPress={()=>set(detail,true)}>管理模型</Button><Button variant="outline" size="sm" disabled={lock} tooltip='发送“你好”，可能产生 API 费用' onPress={()=>call('probe',{pid:d.active})}>测试连接</Button>
       </Row>
       {!d.missing&&d.states[d.client]!=='on'?<Text muted size="xs">{d.states[d.client]==='other'?'已有其他启动器，请先在 Orca 设置中移除旧入口。':'入口关闭，打开开关后新建聊天。'}</Text>:null}
       {current.url.startsWith('http:')?<Text tone="danger" size="xs">HTTP 会明文发送密钥和对话。</Text>:null}
@@ -97,7 +98,7 @@ export default function Panel(){
       <Row justify="between"><Heading>{p.name}</Heading><Button size="sm" disabled={lock} onPress={()=>call('activate',{pid:p.pid})}>选用</Button></Row>
       <Text muted size="xs">{p.url}</Text>
       {d.selected[other]===p.pid?<Badge tone="accent">{title(other)} 已选</Badge>:null}
-      {p.pid!=='builtin'?<Row><Button size="sm" variant="outline" disabled={lock} onPress={()=>call('probe',{pid:p.pid})}>测试连接</Button><Button size="sm" variant="ghost" disabled={lock} onPress={()=>form(p)}>编辑</Button>
+      {p.pid!=='builtin'?<Row><Button size="sm" variant="outline" disabled={lock} tooltip='发送“你好”，可能产生 API 费用' onPress={()=>call('probe',{pid:p.pid})}>测试连接</Button><Button size="sm" variant="ghost" disabled={lock} onPress={()=>form(p)}>编辑</Button>
       {d.selected[other]!==p.pid?<Button size="sm" variant="ghost" disabled={lock} onPress={()=>read(remove)===p.pid?call('delete',{pid:p.pid}):set(remove,p.pid)}>{read(remove)===p.pid?'确认删除密钥':'删除'}</Button>:null}</Row>:null}
      </Box>)}
      <Text muted size="xs">只切换 {title(d.client)}，新聊天生效。使用第三方模型会发送历史对话文字。</Text>
@@ -106,6 +107,7 @@ export default function Panel(){
    <Text muted size="xs">同一供应商共享模型和默认型号。可按客户端设置可见性。</Text>
    <Row justify="between"><Heading>模型分配</Heading><Button variant="ghost" size="sm" onPress={()=>set(adding,!read(adding))}>{read(adding)?'收起':'＋ 添加'}</Button></Row>
    {read(adding)?<Stack gap="sm">
+    <Button size="sm" variant="outline" disabled={lock||changed} onPress={()=>call('catalog',{pid:d.active})}>获取网关型号</Button>
     {read(found).length?<Select label="网关型号" options={read(found).map(x=>({value:x,label:x}))} value={read(id)} onChange={v=>set(id,v)}/>:null}
     <Input label="模型 ID" value={read(id)} onChange={v=>set(id,v)} placeholder="网关模型 ID"/>
     <Input label="显示名称" value={read(label)} onChange={v=>set(label,v)} placeholder="默认使用模型 ID"/>

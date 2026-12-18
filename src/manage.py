@@ -41,6 +41,32 @@ def probe(url,key):
         ids.sort(key=lambda x:(bool(re.search('embed|audio|image|tts|rerank|whisper',x,re.I)),
                                x.lower()!='deepseek-v4.1-flash',not x.startswith('deepseek-')))
         return ids[:100]
+def has_reply(data):
+    if not isinstance(data,dict) or data.get('error') or data.get('status','completed')!='completed':return False
+    for item in data.get('output') or []:
+        if item.get('type')!='message' or item.get('role')!='assistant':continue
+        for block in item.get('content') or []:
+            text=block.get('text')
+            if block.get('type')=='output_text' and isinstance(text,str) and text.strip():return True
+    return False
+def chat_probe(p):
+    body=dict(model=p['default'],input=[dict(role='user',content='你好')],stream=True,store=False,max_output_tokens=256)
+    req=urllib.request.Request(P.endpoint(p['gateway'])+'/responses',data=json.dumps(body,ensure_ascii=False).encode(),headers={'Authorization':'Bearer '+P.vault(p),'Content-Type':'application/json','Accept':'text/event-stream'})
+    op=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    with op.open(req,timeout=20) as r:
+        if r.headers.get_content_type()=='application/json':
+            return has_reply(json.loads(r.read(2000000)))
+        reply=False
+        for line in r:
+            if not line.startswith(b'data:'):continue
+            if line[5:].strip()==b'[DONE]':break
+            e=json.loads(line[5:])
+            if e.get('type') in ('response.failed','error','response.incomplete'):return False
+            if e.get('type')=='response.output_text.delta' and isinstance(e.get('delta'),str) and e['delta'].strip():reply=True
+            if e.get('type')=='response.completed':
+                data=e.get('response') or {}
+                return has_reply(data) or (reply and data.get('status')=='completed' and not data.get('error'))
+    return False
 def overrides():
     return call('settings.get',{})['settings'].get('agentCmdOverrides',{})
 def entry(k):
@@ -102,8 +128,6 @@ def run(q):
     pid=q.get('pid',sel.get(client,''))
     old=items.get(pid)
     result={}
-    auth=q['nonce']
-    created=retired=None
     if action=='upsert':
         require(not pid or old,'供应商不存在')
         url=P.endpoint(q['url'])
@@ -120,7 +144,7 @@ def run(q):
             mid=ids[0]
             result['available']=ids
         rows=old['models'] if old else [dict(id=mid,label=mid,clients=list(clients))]
-        p=dict(name=name,gateway=url,models=rows,default=old['default'] if old else mid,ref=uuid.uuid4().hex if key else old['ref'])
+        p=dict(name=name,gateway=url,apiKey=key or old.get('apiKey',''),models=rows,default=old['default'] if old else mid,ref=uuid.uuid4().hex if key else old['ref'])
         validate(p)
         require(old or len(items)<32,'最多 32 个供应商')
         pid=pid or uuid.uuid4().hex
@@ -132,10 +156,6 @@ def run(q):
             for sub in ('state','home'):(P.root/sub).mkdir(exist_ok=True)
             atomic(P.root/'home/config.toml','model_provider="deepseek"\nsandbox_mode="workspace-write"\napproval_policy="on-request"\n[model_providers.deepseek]\nname="API"\nwire_api="responses"\nenv_key="DEEPSEEK_API_KEY"\nrequires_openai_auth=false\n')
         items[pid]=p
-        if key:
-            P.vault(p,'import',key,auth)
-            created=p
-            retired=old
     elif action=='toggle':
         require(type(q['enabled']) is bool and P.binary(client),'找不到客户端')
         store['enabled'][client]=q['enabled']
@@ -144,7 +164,7 @@ def run(q):
         sel[client]=pid
     elif action=='delete':
         require(old and pid not in sel.values(),'请先切换到其他供应商')
-        retired=items.pop(pid)
+        items.pop(pid)
     elif action=='save':
         p=items[sel[client]]
         p['models']=[dict(id=r['id'],label=r['label'],clients=r['clients']) for r in q['rows']]
@@ -152,22 +172,21 @@ def run(q):
         validate(p)
     elif action=='probe':
         require(old,'供应商不存在')
+        require(chat_probe(old),'测试失败，模型没有返回有效文本或回复未完成')
+        result['tested']=old['default']
+    elif action=='catalog':
+        require(old,'供应商不存在')
         result['available']=probe(old['gateway'],P.vault(old))
     elif action!='read':raise ValueError('无效操作')
-    if action not in ('probe','read'):
+    if action not in ('probe','catalog','read'):
         before=P.db.read_text() if P.db.exists() else None
         try:
-            if created:require(P.vault(created)==key,'密钥验证失败')
-            atomic(P.db,json.dumps(store,ensure_ascii=False))
+            atomic(P.db,json.dumps(store,ensure_ascii=False,indent=2))
             sync(store)
         except BaseException:
             if before is None:P.db.unlink(missing_ok=True)
             else:atomic(P.db,before)
-            if created:P.vault(created,'delete',auth=auth)
             raise
-        if retired:
-            try:P.vault(retired,'delete',auth=auth)
-            except Exception:result['warning']='已更新，旧密钥未能清理'
     active=sel[client]
     c=items[active]
     ov=overrides()
