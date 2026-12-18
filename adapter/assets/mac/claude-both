@@ -7,7 +7,10 @@ from providers import binary
 cli=binary('claude')
 args=sys.argv[1:]
 if any(a in args for a in ('--version','-v','--help')):os.execv(cli,[cli]+args)
-rows=models('claude')
+legacy=models('claude')
+aliases={'ext-claude-'+k[4:]:k for k in legacy}
+rows={k:'Claude · '+legacy[v] for k,v in aliases.items()}
+default='ext-claude-'+default[4:]
 cfg={}
 env=cfg.get('env',{})
 token=secrets.token_hex(32)
@@ -20,7 +23,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
   raw=self.rfile.read(int(self.headers.get('content-length',0)))
   try:model=json.loads(raw).get('model','') if raw else ''
   except ValueError:return self.send_error(400)
-  direct=model in rows
+  direct=model in rows or model in legacy
   if not direct and model.startswith(('ext-','deepseek-')):return self.send_error(409,'Refresh model list')
   from urllib.parse import urlsplit
   upstream=urlsplit(api)
@@ -34,7 +37,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     from clean_messages import clean_body
     raw=clean_body(raw)
     payload=json.loads(raw)
-    payload['model']=actual(model)
+    payload['model']=actual(aliases.get(model,model))
     raw=json.dumps(payload).encode()
     if self.path.split('?')[0]=='/v1/messages' and payload.get('stream') is True:
      from responses_stream import convert
@@ -119,6 +122,7 @@ with tempfile.NamedTemporaryFile(mode='w',suffix='.json') as f:
       entries=r['models']
       for x in entries:
        if x['value'] in builtin and 'deepseek' in x.get('displayName','').lower():x.update(displayName=builtin[x['value']],description='Claude')
+      entries[:]=[x for x in entries if x.get('value') not in legacy and x.get('value') not in rows]
       ids={x['value'] for x in entries}
       for mid,label in rows.items():
        if mid not in ids:entries.append(dict(value=mid,displayName=label,description=mid))

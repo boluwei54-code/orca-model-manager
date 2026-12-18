@@ -1,6 +1,6 @@
 # Orca Model Manager
 
-**v3.0.2 · by m1cr0wave · [MIT](LICENSE)**
+**v3.0.3 · by m1cr0wave · [MIT](LICENSE)**
 
 ![Model Manager with sample data](assets/cover.png)
 
@@ -8,9 +8,9 @@
 
 Choose different API providers for Codex and Claude Code in Orca on macOS. The panel is in Chinese. Official models remain available through each client’s own login.
 
-1. Install Orca, Python 3 and at least one of the clients. Install the plugin from the directory or extract the release ZIP and run `orca plugin install "$PWD"` in the extracted folder.
+1. Install Orca 1.4.248 or later, Python 3 and at least one of the clients. Install the plugin from the directory or extract the release ZIP and run `orca plugin install "$PWD"` in the extracted folder.
 2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and uses encrypted plugin storage for API keys.
-3. Open **模型路由**, enter a trusted HTTPS base URL and key, then click **保存并接入**. The plugin checks the models endpoint. If unavailable, enter a model ID manually. Start a new chat and choose a model.
+3. Open **模型路由**, enter a trusted HTTPS base URL and key, then click **保存并接入**. The plugin checks the models endpoint. If unavailable, enter a model ID manually. The status bar item keeps the worker running while enabled. Start a new chat and choose the model marked Claude or Codex for that client.
 
 The gateway must support OpenAI Responses. Some Claude requests also need Messages. A third-party provider may receive chat history, project context and tool data. API charges may apply. Changing a provider key affects both clients using it.
 
@@ -30,7 +30,7 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 
 1. 解压后用 Orca 安装包含 `orca-plugin.json` 的文件夹。也可以在该目录运行 `orca plugin install "$PWD"`，审核权限后按提示批准。插件以当前用户权限执行本机代码，并需要 `secrets:own` 存储密钥。
 2. 在侧栏打开「模型路由」，输入 API Base URL 和 API Key，点「保存并接入」。无需单独安装适配器或使用 CC Switch。
-3. 新建原生聊天，在模型菜单中选择供应商的型号。旧后台可能保留旧目录。重启 Orca 后若插件未启动，请打开一次面板。
+3. 新建原生聊天，在模型菜单中选择供应商的型号。旧后台可能保留旧目录。Orca 1.4.248 及以上版本会自动启动已启用的插件后台。状态栏显示 Model Manager。请选择与当前客户端同名的模型条目。
 
 从 2.x 升级时，请先在旧版关闭两个入口。若已经卸载，在 Orca 设置里检查 Claude 和 Codex 的启动命令，移除指向旧版 `~/.orca/deepseek` 或 `~/.orca/models/codex` 的自定义命令。插件不会覆盖其他启动器，也不会自动读取旧钥匙串。
 

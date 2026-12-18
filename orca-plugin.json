@@ -2,10 +2,10 @@
   "manifestVersion": 2,
   "id": "model-manager",
   "name": "Model Manager",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Switch API providers independently for Codex and Claude Code. 由 m1cr0wave 开发，支持独立切换供应商。",
   "engines": {
-    "orca": ">=1.4.246"
+    "orca": ">=1.4.248"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -18,6 +18,13 @@
         "icon": "blocks",
         "entry": "src/panel.tsx",
         "ui": "components"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "routing",
+        "text": "Model Manager",
+        "tooltip": "API 模型路由"
       }
     ]
   },

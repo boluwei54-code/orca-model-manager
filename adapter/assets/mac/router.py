@@ -52,7 +52,7 @@ class Peer:
     req=pending.pop(i);action=req['method'];d=m.get('result') or {}
     if action=='model/list' and 'data' in d and not d.get('nextCursor') :
      for mid,label in MODELS.items():
-      if not any(x.get('id')==mid for x in d['data']):d['data'].append(dict(catalog,id=mid,model=mid,displayName=label))
+      if not any(x.get('id')==mid for x in d['data']):d['data'].append(dict(catalog,id=mid,model=mid,displayName='Codex · '+label))
     if action in ('thread/start','thread/resume') and 'thread' in d:
      current=Session(d['thread']['id'],req.get('params') or {})
      if current.selected:d['model']=current.chosen
@@ -126,6 +126,9 @@ def route(m):
     if current.chosen not in MODELS:raise ValueError('Model unavailable')
     current.info['chosen']=current.chosen;current.save()
     params=dict(params,model=actual(current.chosen))
+    mode=params.get('collaborationMode')
+    if isinstance(mode,dict) and isinstance(mode.get('settings'),dict):
+     params['collaborationMode']=dict(mode,settings=dict(mode['settings'],model=actual(current.chosen)))
     for k in ('effort','serviceTier','serviceTierForTurn','summary'):params.pop(k,None)
     m=dict(m,params=params)
   if current.selected and current.otherid and method in ('turn/start','turn/steer','turn/interrupt'):

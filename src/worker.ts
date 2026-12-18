@@ -56,7 +56,13 @@ export default async function activate(orca:OrcaWorkerApi){
  })
  await new Promise<void>((ok,fail)=>server!.once('error',fail).listen(addr,ok))
  chmodSync(addr,0o600)
- await run({action:'start'})
+ async function restore(attempt=0){
+  const result=await run({action:'start'})
+  if(!result.error||!server?.listening)return
+  if(attempt<5)setTimeout(()=>{if(server?.listening)void restore(attempt+1)},500*2**attempt)
+  else orca.log('Model Manager could not restore launch settings. Check Orca runtime.')
+ }
+ await restore()
  orca.panels.handle('models.manage',async(q:any)=>run(q))
 }
 export async function deactivate(){
