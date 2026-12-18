@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 from providers import binary,root
 CLI=binary('codex')
-from registry import default as DS,models,actual,stamp,active
+from registry import default as DS,models,actual,fingerprint,active,owner
 MODELS=models('codex')
 SID=os.getenv('ORCA_AGENT_SESSION_ID','')
 os.umask(0o077)
@@ -27,7 +27,7 @@ class Peer:
   self.ds=ds
   self.waiting={}
   args=[sys.executable,'-IB',str(ROOT/'cc.py'),'run'] if ds else [CLI]
-  self.p=subprocess.Popen(args+sys.argv[1:],stdin=-1,stdout=-1,text=True,bufsize=1,env=dict(os.environ,ORCA_EXPECT_PROVIDER=stamp) if ds else None)
+  self.p=subprocess.Popen(args+sys.argv[1:],stdin=-1,stdout=-1,text=True,bufsize=1,env=dict(os.environ,ORCA_ROUTE_PROVIDER=ds,ORCA_EXPECT_PROVIDER=fingerprint(ds)) if ds else None)
   children.append(self)
   threading.Thread(target=self.pump,daemon=True).start()
  def put(self,m):
@@ -57,7 +57,7 @@ class Peer:
      current=Session(d['thread']['id'],req.get('params') or {})
      if current.selected:d['model']=current.chosen
    if self.ds:
-    if not current or not current.otherid:continue
+    if not current or current.other is not self or not current.otherid:continue
     if method in ('thread/started','account/updated','account/rateLimits/updated','model/rerouted'):continue
     m=remap(m,current.otherid,current.tid)
    send(m)
@@ -66,8 +66,6 @@ class Session:
   self.tid=str(uuid.UUID(tid))
   self.path=root/'state'/self.tid
   self.info=json.loads(self.path.read_text()) if self.path.exists() else {}
-  if self.info.get("provider","builtin")!=active and self.info.get("secondary"):self.info={}
-  self.info["provider"]=active
   self.chosen=params.get('model') if params.get('model') in MODELS else self.info.get('chosen',DS)
   self.selected=params.get('model') in MODELS or (not params.get('model') and self.info.get('ds',False))
   self.otherid=None
@@ -76,21 +74,27 @@ class Session:
  def save(self):
   tmp=self.path.with_suffix('.'+str(os.getpid()))
   tmp.write_text(json.dumps(self.info));tmp.replace(self.path)
- def connect(self):
-  if self.otherid:return
-  self.other=Peer(True)
+ def connect(self,mid):
+  pid=owner(mid)
+  if self.otherid and self.other.ds==pid:return
+  if self.other:
+   self.otherid=None
+   self.other.p.terminate()
+   self.other.p.wait(timeout=5)
+  self.other=Peer(pid)
   self.other.ask('initialize',**init)
   self.other.put(dict(method='initialized'))
-  opts=dict(self.params,model=actual(DS))
+  opts=dict(self.params,model=actual(mid))
   if self.info.get('secondary'):
    d=self.other.ask('thread/resume',threadId=self.info['secondary'],**opts)
   else:d=self.other.ask('thread/start',**opts)
-  if d['modelProvider']!='deepseek' or d['model']!=actual(DS):raise ValueError('unexpected provider')
+  if d['modelProvider']!='deepseek' or d['model']!=actual(mid):raise ValueError('unexpected provider')
+  self.info['provider']=pid
   self.otherid=d['thread']['id']
   self.info['secondary']=self.otherid
  def switch(self,ds):
   if not ds and not self.info.get('ds'):return
-  self.connect()
+  self.connect(self.chosen)
   if ds==bool(self.info.get('ds')):return
   src,dst,old,new,key=(official,self.other,self.tid,self.otherid,'gpt') if ds else (self.other,official,self.otherid,self.tid,'flash')
   turns=src.ask('thread/read',threadId=old,includeTurns=True)['thread']['turns']
@@ -119,11 +123,12 @@ def route(m):
  if current and params.get('threadId')==current.tid:
   if method=='turn/start':
    ds=params['model'] in MODELS if params.get('model') else current.selected
-   current.switch(ds)
-   current.selected=ds
    if ds:
     current.chosen=params.get('model') or current.chosen
     if current.chosen not in MODELS:raise ValueError('Model unavailable')
+   current.switch(ds)
+   current.selected=ds
+   if ds:
     current.info['chosen']=current.chosen;current.save()
     params=dict(params,model=actual(current.chosen))
     mode=params.get('collaborationMode')

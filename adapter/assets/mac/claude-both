@@ -2,7 +2,7 @@
 import os,sys,json,subprocess,signal,threading,http.client,http.server,secrets,tempfile
 from pathlib import Path
 os.environ['ORCA_MODEL_CLIENT']='claude'
-from registry import models,secret,url,default,api,actual
+from registry import models,secret,endpoint,default,actual
 from providers import binary
 cli=binary('claude')
 args=sys.argv[1:]
@@ -26,7 +26,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
   direct=model in rows or model in legacy
   if not direct and model.startswith(('ext-','deepseek-')):return self.send_error(409,'Refresh model list')
   from urllib.parse import urlsplit
-  upstream=urlsplit(api)
+  mid=aliases.get(model,model)
+  upstream=urlsplit(endpoint(mid)) if direct else None
   base=upstream.scheme+'://'+upstream.netloc if direct else env.get('ANTHROPIC_BASE_URL','https://api.anthropic.com').rstrip('/')
   if not direct and base!='https://api.anthropic.com':return self.send_error(503,'Check official endpoint')
   headers={k:v for k,v in self.headers.items() if k.lower() not in ('authorization','x-api-key','host','connection','content-length','transfer-encoding','accept-encoding','cookie')}
@@ -54,7 +55,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
       headers['Accept']='application/json'
    if not self.path.startswith('/v1/'):return self.send_error(400)
    self.path=upstream.path+self.path[3:]
-   try:headers['Authorization']='Bearer '+secret()
+   try:headers['Authorization']='Bearer '+secret(mid)
    except (OSError,ValueError):return self.send_error(401,'Open Model Manager and check API Key')
    headers={k:v for k,v in headers.items() if k.lower() in ('authorization','content-type','accept','anthropic-version','anthropic-beta','user-agent')}
   elif base.startswith('https:'):

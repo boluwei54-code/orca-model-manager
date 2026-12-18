@@ -100,7 +100,7 @@ def sync(store,stop=False):
     try:
         for k,path in paths.items():
             if old.get(k) not in (None,'',str(path)):continue
-            on=not stop and store['enabled'].get(k) and available(store['items'][store['selected'][k]]) and entry(k)
+            on=not stop and store['enabled'].get(k) and any(available(x) for x in store['items'].values()) and entry(k)
             value=str(path) if on else ''
             if (old.get(k) or '')==value:continue
             changed.append(k)

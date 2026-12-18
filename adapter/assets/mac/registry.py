@@ -1,21 +1,33 @@
 import providers,os,hashlib,json,re
 store=providers.load()
-active=store['selected'][os.environ.pop('ORCA_MODEL_CLIENT','codex')]
-profile=cfg=store['items'][active]
-url=cfg['gateway']
-api=providers.endpoint(url)
-stamp=hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()
-if os.getenv('ORCA_EXPECT_PROVIDER',stamp)!=stamp:raise ValueError('Provider changed. Start new chat')
-prefix='ext-'+profile['ref'][:12]+'-' if profile else ''
-def actual(mid):
- if prefix and not mid.startswith(prefix):raise ValueError('Provider changed')
- return mid[len(prefix):]
-default=prefix+cfg['default']
-def models(client):
- rows=[r for r in cfg['models'] if client in r['clients']]
- result={prefix+r['id']:(profile['name']+' · ' if profile else '')+r['label'] for r in rows}
- if len(result)!=len(rows) or default not in result or not all(re.fullmatch(r'[A-Za-z0-9._:/-]+' if profile else r'deepseek-[A-Za-z0-9._-]+',v) for v in result):
-  raise ValueError('Invalid or duplicate model')
- return result
-def secret():
- return providers.vault(profile)
+client=os.environ.pop('ORCA_MODEL_CLIENT','codex')
+active=os.environ.pop('ORCA_ROUTE_PROVIDER',None) or store['selected'][client]
+items=store['items']
+def fingerprint(pid):
+ return hashlib.sha256(json.dumps(items[pid],sort_keys=True).encode()).hexdigest()
+if os.getenv('ORCA_EXPECT_PROVIDER',fingerprint(active))!=fingerprint(active):
+ raise ValueError('Provider changed. Start new chat')
+routes={}
+labels={}
+for pid in dict.fromkeys([active,*items]):
+ p=items[pid]
+ if not p.get('apiKey'):continue
+ for r in p['models']:
+  if client not in r['clients']:continue
+  alias='ext-'+p['ref'][:12]+'-'+r['id']
+  if alias in routes or not re.fullmatch(r'[A-Za-z0-9._:/-]+',alias):raise ValueError('Invalid model')
+  routes[alias]=(pid,r['id'])
+  labels[alias]=p['name']+' · '+r['label']
+default=next(k for k,(pid,m) in routes.items() if m==items[pid]['default'])
+def models(k):
+ if k!=client:raise ValueError('Unexpected client')
+ return labels.copy()
+def actual(mid):return routes[mid][1]
+def owner(mid):return routes[mid][0]
+def endpoint(mid):return providers.endpoint(items[owner(mid)]['gateway'])
+def secret(mid=default):
+ pid=owner(mid)
+ p=providers.load()['items'].get(pid)
+ if p!=items[pid]:raise ValueError('Provider changed. Start new chat')
+ return providers.vault(p)
+api=endpoint(default)

@@ -93,15 +93,15 @@ export default function Panel(){
       {current.url.startsWith('http:')?<Text tone="danger" size="xs">HTTP 会明文发送密钥和对话。</Text>:null}
      </Box>
      <Row justify="between"><Heading>其他供应商</Heading><Button size="sm" variant="outline" disabled={lock} onPress={()=>form(null)}>＋ 新增</Button></Row>
-     {d.profiles.length===1?<Box background="muted" radius="md" padding="md" gap="xs"><Text>为 {title(d.client)} 添加第二个供应商</Text><Text muted size="xs">填写 URL、Key 和模型 ID，保存后可单独启用。</Text></Box>:null}
+     {d.profiles.length===1?<Box background="muted" radius="md" padding="md" gap="xs"><Text>为 {title(d.client)} 添加第二个供应商</Text><Text muted size="xs">保存后在新聊天的模型菜单直接选择。</Text></Box>:null}
      {d.profiles.filter((p:any)=>p.pid!==d.active).map((p:any)=><Box key={p.pid} background="card" border radius="md" padding="sm" gap="xs">
-      <Row justify="between"><Heading>{p.name}</Heading><Button size="sm" disabled={lock} onPress={()=>call('activate',{pid:p.pid})}>选用</Button></Row>
+      <Row justify="between"><Heading>{p.name}</Heading><Button size="sm" disabled={lock} onPress={()=>call('activate',{pid:p.pid})}>设为首选</Button></Row>
       <Text muted size="xs">{p.url}</Text>
       {d.selected[other]===p.pid?<Badge tone="accent">{title(other)} 已选</Badge>:null}
       {p.pid!=='builtin'?<Row><Button size="sm" variant="outline" disabled={lock} tooltip='发送“你好”，可能产生 API 费用' onPress={()=>call('probe',{pid:p.pid})}>测试连接</Button><Button size="sm" variant="ghost" disabled={lock} onPress={()=>form(p)}>编辑</Button>
       {d.selected[other]!==p.pid?<Button size="sm" variant="ghost" disabled={lock} onPress={()=>read(remove)===p.pid?call('delete',{pid:p.pid}):set(remove,p.pid)}>{read(remove)===p.pid?'确认删除密钥':'删除'}</Button>:null}</Row>:null}
      </Box>)}
-     <Text muted size="xs">只切换 {title(d.client)}，新聊天生效。使用第三方模型会发送历史对话文字。</Text>
+     <Text muted size="xs">所有已配置模型可在聊天菜单直接选择。跨供应商切换会发送此前的会话上下文，含工具结果。</Text>
     </Stack>}
    {read(detail)?<Stack gap="md">
    <Text muted size="xs">同一供应商共享模型和默认型号。可按客户端设置可见性。</Text>

@@ -12,7 +12,7 @@
 
 Previously encrypted keys are not automatically migrated. Re-entering a key saves it in plain text. The connection test sends “你好” to the default model and requires a completed text reply. API charges may apply.
 
-Choose different API providers for Codex and Claude Code in Orca on macOS. The panel is in Chinese. Official models remain available through each client’s own login.
+Select models from multiple providers in the same Codex or Claude Code menu on macOS. Switching providers can send earlier messages and tool results to the newly selected provider. The panel is in Chinese. Official models remain available through each client’s own login.
 
 1. Install Orca 1.4.248 or later, Python 3 and at least one of the clients. Install the plugin from the directory or extract the release ZIP and run `orca plugin install "$PWD"` in the extracted folder.
 2. Review the permissions. This trusted worker runs with your user privileges, configures Orca launch commands and stores API keys and URLs in plain text in ~/.orca/model-manager/providers.json.
@@ -45,7 +45,7 @@ macOS 上的 Orca 社区插件。Codex 和 Claude Code 各自选择 API 供应�
 - 推荐可信 HTTPS 地址，例如 `https://api.example.com/v1`。根地址自动补 `/v1`，自定义路径原样使用。HTTP 会明文传输密钥和对话。
 - 自动模式用 Bearer 密钥访问 `/models`，优先选择 DeepSeek Flash，其次选择其他可能的文本型号。若不支持列表查询，可手填模型 ID 跳过查询。手填不会验证密钥。接口能列出模型不保证实际推理可用。
 - Codex 需要 OpenAI Responses API。Claude Code 的常规流式文本通过 Responses 转换，部分请求还需兼容 Messages。仅支持 Chat Completions 的网关暂不适用。
-- 顶部选择客户端，再选供应商。两端共享同一家供应商的地址、密钥和默认型号。可在「管理模型」单独调整其他型号的可见性。切换供应商后请新建聊天。
+- 聊天菜单会同时显示多家供应商的模型。顶部选择客户端后可设置首选供应商。两端共享同一家供应商的地址、密钥和默认型号。可在「管理模型」单独调整其他型号的可见性。同一聊天可直接切换模型，历史消息和工具结果可能发送给新供应商。修改配置后请新建聊天刷新列表。
 
 ## 数据和停用
 
